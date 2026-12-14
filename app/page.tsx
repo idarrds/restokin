@@ -1,8 +1,10 @@
+import Riwayat from "./riwayat";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Barang } from "@/lib/plan";
 import Rencana from "./rencana";
+<Riwayat />
 
 async function Stok() {
   await connection();

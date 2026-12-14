@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { simpanPesanan } from "./actions";
 import { buatRencana, type Barang } from "@/lib/plan";
 
 const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
 
-export default function Rencana({ barang }: { barang: Barang[] }) {  const [hari, setHari] = useState("7");
+export default function Rencana({ barang }: { barang: Barang[] }) {
+  const [hari, setHari] = useState("7");
   const [anggaran, setAnggaran] = useState("3000000");
   const [ubahan, setUbahan] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<"draf" | "disetujui" | "ditolak">("draf");
+  const [galat, setGalat] = useState("");
+  const [menyimpan, mulai] = useTransition();
 
   const valid = Number(hari) > 0 && Number(anggaran) > 0;
   const baris = (valid ? buatRencana(barang, Number(anggaran), Number(hari)).baris : []).map((b) => {
@@ -23,6 +27,22 @@ export default function Rencana({ barang }: { barang: Barang[] }) {  const [hari
   function ulang() {
     setUbahan({});
     setStatus("draf");
+    setGalat("");
+  }
+
+  function putuskan(keputusan: "disetujui" | "ditolak") {
+    setGalat("");
+    mulai(async () => {
+      const pesan = await simpanPesanan({
+        hari: Number(hari),
+        anggaran: Number(anggaran),
+        status: keputusan,
+        jumlah: Object.fromEntries(baris.map((b) => [b.nama, b.jumlah])),
+        totalDilihat: total,
+      });
+      if (pesan) setGalat(pesan);
+      else setStatus(keputusan);
+    });
   }
 
   return (
@@ -71,14 +91,17 @@ export default function Rencana({ barang }: { barang: Barang[] }) {  const [hari
             Total {rupiah(total)}{lewat && ", melebihi anggaran"}
           </p>
 
+          {galat && <p role="alert" className="mt-2 text-right text-[#B3372F]">{galat}</p>}
+
           {status === "draf" ? (
             <div className="mt-4 flex justify-end gap-3">
-              <button onClick={() => setStatus("ditolak")} className="border border-[#B3372F] px-4 py-2 text-[#B3372F]">
+              <button onClick={() => putuskan("ditolak")} disabled={menyimpan}
+                className="border border-[#B3372F] px-4 py-2 text-[#B3372F]">
                 Tolak
               </button>
-              <button onClick={() => setStatus("disetujui")} disabled={lewat || total === 0}
+              <button onClick={() => putuskan("disetujui")} disabled={menyimpan || lewat || total === 0}
                 className="bg-[#1F7A4D] px-4 py-2 text-white disabled:opacity-40">
-                Setujui pesanan {rupiah(total)}
+                {menyimpan ? "Menyimpan..." : `Setujui pesanan ${rupiah(total)}`}
               </button>
             </div>
           ) : (
