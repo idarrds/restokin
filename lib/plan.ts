@@ -1,13 +1,9 @@
-export const barang = [
-  { nama: "Telur", satuan: "kg", stok: 7, jualPerHari: 6, kemasan: "peti", isi: 15, harga: 405000 },
-  { nama: "Mi instan", satuan: "pcs", stok: 30, jualPerHari: 25, kemasan: "dus", isi: 40, harga: 112000 },
-  { nama: "Minyak 1 L", satuan: "pcs", stok: 10, jualPerHari: 8, kemasan: "dus", isi: 12, harga: 204000 },
-  { nama: "Beras 5 kg", satuan: "sak", stok: 6, jualPerHari: 4, kemasan: "sak", isi: 1, harga: 68000 },
-  { nama: "Gula 1 kg", satuan: "pcs", stok: 8, jualPerHari: 5, kemasan: "bal", isi: 20, harga: 340000 },
-  { nama: "Kecap 220 ml", satuan: "pcs", stok: 36, jualPerHari: 2, kemasan: "dus", isi: 24, harga: 192000 },
-];
+export type Barang = {
+  nama: string; satuan: string; stok: number; jualPerHari: number;
+  kemasan: string; isi: number; harga: number;
+};
 
-export function buatRencana(anggaran: number, hari: number) {
+export function buatRencana(barang: Barang[], anggaran: number, hari: number) {
   let sisa = anggaran;
   const baris = barang
     .map((b) => ({

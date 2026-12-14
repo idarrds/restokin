@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { buatRencana } from "@/lib/plan";
+import { buatRencana, type Barang } from "@/lib/plan";
 
 const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
 
-export default function Rencana() {
-  const [hari, setHari] = useState("7");
+export default function Rencana({ barang }: { barang: Barang[] }) {  const [hari, setHari] = useState("7");
   const [anggaran, setAnggaran] = useState("3000000");
   const [ubahan, setUbahan] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<"draf" | "disetujui" | "ditolak">("draf");
 
   const valid = Number(hari) > 0 && Number(anggaran) > 0;
-  const baris = (valid ? buatRencana(Number(anggaran), Number(hari)).baris : []).map((b) => {
+  const baris = (valid ? buatRencana(barang, Number(anggaran), Number(hari)).baris : []).map((b) => {
     const jumlah = ubahan[b.nama] ?? b.dibeli;
     return { ...b, jumlah, subtotal: jumlah * b.harga };
   });
