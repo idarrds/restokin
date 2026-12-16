@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, KOLOM_BARANG } from "@/lib/db";
 import { buatRencana, type Barang } from "@/lib/plan";
 
 const Masukan = z.object({
@@ -20,7 +20,7 @@ export async function simpanPesanan(input: unknown) {
 
   const { data, error } = await db()
     .from("barang")
-    .select("nama, satuan, stok, jualPerHari:jual_per_hari, kemasan, isi, harga");
+    .select(KOLOM_BARANG);
   if (error) return "Stok gagal dibaca. Coba lagi.";
 
   const item = buatRencana(data as Barang[], anggaran, hari).baris.map((b) => ({

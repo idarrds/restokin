@@ -1,6 +1,6 @@
 export type Barang = {
   nama: string; satuan: string; stok: number; jualPerHari: number;
-  kemasan: string; isi: number; harga: number;
+  kemasan: string; isi: number; harga: number; pemasok: string;
 };
 
 export function buatRencana(barang: Barang[], anggaran: number, hari: number) {
