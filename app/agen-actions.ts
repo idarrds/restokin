@@ -18,7 +18,10 @@ export async function mintaAgen(input: unknown): Promise<HasilAgen | { galat: st
   if (!process.env.GEMINI_API_KEY) return { galat: "GEMINI_API_KEY belum diisi." };
 
   const { data, error } = await db().from("barang").select(KOLOM_BARANG);
-  if (error) return { galat: "Stok gagal dibaca." };
+    if (error) {
+    console.error("STOK:", error);
+    return { galat: `Stok gagal dibaca: ${error.message}` };
+  }
 
   const pesan =
     `${m.data.instruksi}\n\nPengaturan formulir: target ${m.data.hari} hari, ` +

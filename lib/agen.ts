@@ -4,11 +4,12 @@ import { buatRencana, type Barang } from "./plan";
 
 export type Langkah = { tool: string; masukan: string; hasil: string };
 export type HasilAgen = { langkah: Langkah[]; jawaban: string; hari?: number; anggaran?: number };
-export type Generate = (contents: Content[]) => Promise<GenerateContentResponse>;
-export const GEMINI_SIBUK = "GEMINI_SIBUK";
+export type Generate = (contents: Content[], model: string) => Promise<GenerateContentResponse>;
 
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+const MODEL_CADANGAN = process.env.GEMINI_MODEL_CADANGAN ?? "gemini-3.5-flash-lite";
 const MAKS_PUTARAN = 6;
+export const GEMINI_SIBUK = "GEMINI_SIBUK";
 const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
 
 const instruksi = `Kamu adalah agen pengadaan untuk toko sembako kecil bernama Restokin.
@@ -74,9 +75,18 @@ function jalankanTool(nama: string, args: unknown, barang: Barang[]) {
   return { galat: "Tool tidak dikenal" };
 }
 
-const generateBawaan: Generate = (contents) =>
-  new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }).models.generateContent({
-    model: MODEL, contents,
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Dicek lewat kode status, bukan instanceof, karena kelas error bisa terduplikasi saat di-bundle.
+export function sementara(e: unknown) {
+  const status = (e as { status?: unknown } | null)?.status;
+  if (typeof status === "number" && [429, 500, 503, 504].includes(status)) return true;
+  return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
+}
+
+const generateBawaan: Generate = (contents, model) =>
+  new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: 25000 } }).models.generateContent({
+    model, contents,
     config: { systemInstruction: instruksi, tools: [{ functionDeclarations: deklarasi }] },
   });
 
@@ -85,9 +95,28 @@ export async function jalankanAgen(tujuan: string, barang: Barang[], generate: G
   const langkah: Langkah[] = [];
   let hari: number | undefined;
   let anggaran: number | undefined;
+  let model = MODEL;
+
+  // Coba model utama dua kali. Kalau masih sibuk di panggilan pertama, pindah ke model cadangan
+  // untuk seluruh sisa proses, supaya riwayat percakapan tidak tercampur antarmodel.
+  async function panggil() {
+    const urutan: [string, number][] = [[model, 0], [model, 1500]];
+    if (contents.length === 1 && model === MODEL) urutan.push([MODEL_CADANGAN, 0]);
+    for (const [m, tunggu] of urutan) {
+      if (tunggu) await tidur(tunggu);
+      try {
+        const res = await generate(contents, m);
+        model = m;
+        return res;
+      } catch (e) {
+        if (!sementara(e)) throw e;
+      }
+    }
+    throw new Error(GEMINI_SIBUK);
+  }
 
   for (let i = 0; i < MAKS_PUTARAN; i++) {
-    const res = await generate(contents);
+    const res = await panggil();
     const panggilan = res.functionCalls;
     if (!panggilan?.length) return { langkah, jawaban: res.text ?? "", hari, anggaran };
 

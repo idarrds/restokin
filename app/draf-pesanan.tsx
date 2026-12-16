@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { simpanPesanan } from "./actions";
+import { simpanPesanan, type Tautan } from "./actions";
 import { buatRencana, type Barang } from "@/lib/plan";
 
 export type Draf = { hari: number; anggaran: number; versi: number };
@@ -29,6 +29,9 @@ function DrafIsi({ barang, draf }: { barang: Barang[]; draf: Draf }) {
   const [ubahan, setUbahan] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<"draf" | "disetujui" | "ditolak">("draf");
   const [galat, setGalat] = useState("");
+  const [info, setInfo] = useState("");
+  const [tautan, setTautan] = useState<Tautan[]>([]);
+  const [dibuka, setDibuka] = useState<string[]>([]);
   const [menyimpan, mulai] = useTransition();
 
   const baris = buatRencana(barang, draf.anggaran, draf.hari).baris.map((b) => {
@@ -47,15 +50,19 @@ function DrafIsi({ barang, draf }: { barang: Barang[]; draf: Draf }) {
   function putuskan(keputusan: "disetujui" | "ditolak") {
     setGalat("");
     mulai(async () => {
-      const pesan = await simpanPesanan({
+      const r = await simpanPesanan({
         hari: draf.hari,
         anggaran: draf.anggaran,
         status: keputusan,
         jumlah: Object.fromEntries(baris.map((b) => [b.nama, b.jumlah])),
         totalDilihat: total,
       });
-      if (pesan) setGalat(pesan);
-      else setStatus(keputusan);
+      if (!r.ok) setGalat(r.pesan);
+      else {
+        setInfo(r.pesan);
+        setTautan(r.tautan ?? []);
+        setStatus(keputusan);
+      }
     });
   }
 
@@ -63,6 +70,9 @@ function DrafIsi({ barang, draf }: { barang: Barang[]; draf: Draf }) {
     setUbahan({});
     setStatus("draf");
     setGalat("");
+    setInfo("");
+    setTautan([]);
+    setDibuka([]);
   }
 
   return (
@@ -110,23 +120,40 @@ function DrafIsi({ barang, draf }: { barang: Barang[]; draf: Draf }) {
           <button type="button" onClick={() => putuskan("disetujui")}
             disabled={menyimpan || lewat || total === 0}
             className="w-full rounded-md bg-tinta px-4 py-3 text-sm font-semibold text-white hover:bg-tinta/90 disabled:opacity-40">
-            {menyimpan ? "Menyimpan..." : "Setujui Draf Pesanan"}
+            {menyimpan ? "Menyimpan..." : "Setujui Pesanan"}
           </button>
           <button type="button" onClick={() => putuskan("ditolak")} disabled={menyimpan}
             className="w-full rounded-md border border-garis bg-white px-4 py-3 text-sm font-semibold hover:bg-panel disabled:opacity-40">
             Tolak Draf
           </button>
           <p className="pt-1 text-xs text-tinta/60">
-            Menyetujui menyimpan pesanan. Pengiriman ke pemasok belum aktif.
+            Setelah disetujui, muncul tombol WhatsApp untuk tiap pemasok. Kamu yang menekan kirim.
           </p>
         </div>
       ) : (
         <div role="status" className="mt-5 rounded-md border border-current p-3 text-sm">
           <p className={status === "disetujui" ? "font-semibold text-hijau" : "font-semibold text-merah"}>
-            {status === "disetujui"
-              ? "Pesanan disetujui dan tersimpan. Belum dikirim ke pemasok."
-              : "Draf ditolak dan dicatat."}
+            {info}
           </p>
+          {tautan.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {tautan.map((t) => (
+                <li key={t.pemasok}>
+                  {t.url ? (
+                    <a href={t.url} target="_blank" rel="noopener noreferrer"
+                      onClick={() => setDibuka((d) => (d.includes(t.pemasok) ? d : [...d, t.pemasok]))}
+                      className="block rounded-md bg-hijau px-3 py-2 text-center font-semibold text-white hover:bg-hijau/90">
+                      {dibuka.includes(t.pemasok) ? "✓ " : ""}Kirim ke {t.pemasok} lewat WhatsApp <span aria-hidden>↗</span>
+                    </a>
+                  ) : (
+                    <p className="rounded-md border border-garis px-3 py-2 text-xs text-emas">
+                      {t.pemasok}: nomor WhatsApp belum diisi.
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <button type="button" onClick={buatBaru} className="mt-2 underline">Buat draf baru</button>
         </div>
       )}
