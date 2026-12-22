@@ -13,20 +13,28 @@ type Tab = "stok" | "riwayat";
 const kolom =
   "mt-1 block w-full rounded-md border border-garis bg-white px-3 py-2 text-sm font-normal text-tinta";
 
-export default function Aplikasi({ barang, riwayat }: { barang: Barang[]; riwayat: ReactNode }) {
+export default function Aplikasi({ barang, riwayat, nota }: { barang: Barang[]; riwayat: ReactNode; nota: ReactNode }) {
   const [tab, setTab] = useState<Tab>("stok");
-  const [instruksi, setInstruksi] = useState("Belanja stok untuk 7 hari ke depan, prioritaskan barang yang hampir habis.");
-  const [hari, setHari] = useState("7");
-  const [anggaran, setAnggaran] = useState("3000000");
+  const [instruksi, setInstruksi] = useState("")
+  const [hari, setHari] = useState("");
+  const [anggaran, setAnggaran] = useState("");
   const [hasil, setHasil] = useState<HasilAgen | null>(null);
   const [draf, setDraf] = useState<Draf | null>(null);
   const [galat, setGalat] = useState("");
   const [bekerja, mulai] = useTransition();
 
   function susun() {
-    setGalat("");
+        setGalat("");
+    if (!instruksi.trim() && !hari && !anggaran) {
+      setGalat("Isi instruksi, atau target hari dan batas anggaran.");
+      return;
+    }
     mulai(async () => {
-      const r = await mintaAgen({ instruksi, hari: Number(hari), anggaran: Number(anggaran) });
+      const r = await mintaAgen({
+        instruksi,
+        hari: hari ? Number(hari) : undefined,
+        anggaran: anggaran ? Number(anggaran) : undefined,
+      });
       if ("galat" in r) {
         setGalat(r.galat);
         return;
@@ -115,13 +123,8 @@ export default function Aplikasi({ barang, riwayat }: { barang: Barang[]; riwaya
       </div>
 
       <div role="tabpanel" id="panel-riwayat" aria-labelledby="tab-riwayat" hidden={tab !== "riwayat"} className="space-y-8 p-6">
+        {nota}
         {riwayat}
-        <section>
-          <h2 className="text-lg font-bold">Verifikasi nota barang datang</h2>
-          <p className="mt-2 rounded-lg border border-dashed border-tinta/30 p-4 text-sm text-tinta/70">
-            Belum tersedia. Tahap berikutnya: foto nota dibaca, dicocokkan dengan pesanan, lalu pembayaran menunggu persetujuan kedua.
-          </p>
-        </section>
       </div>
     </>
   );
